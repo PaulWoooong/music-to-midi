@@ -16,7 +16,7 @@ class PortableReleaseContractTests(unittest.TestCase):
             "sys.modules['PyInstaller.utils.hooks'].copy_metadata = lambda *args, **kwargs: []\n"
             "path = pathlib.Path(sys.argv[1]).resolve()\n"
             "source = path.read_text(encoding='utf-8')\n"
-            "prefix = source.split('if not chordmini_source_dir:', 1)[0]\n"
+            "prefix = source.split('if not tsumugi_source_dir:', 1)[0]\n"
             "namespace = {'SPEC': str(path)}\n"
             "exec(compile(prefix, str(path), 'exec'), namespace)\n"
             "assert namespace['ROOT_DIR'] in sys.path\n"
@@ -419,9 +419,11 @@ class PortableReleaseContractTests(unittest.TestCase):
             "ls -lh external/ai4m-miros/logs/Multi_longer_seq_length_frozen_enc_silu/le2bzt53/checkpoints/last.ckpt",
             workflow,
         )
-        self.assertIn('MIROS_PORTABLE_RELEASE_TAG="v1.0.16"', workflow)
+        self.assertIn('MIROS_PORTABLE_RELEASE_TAG="v1.10.0"', workflow)
         self.assertIn("MusicToMidi-Linux-GPU-Portable.tar.gz.part", workflow)
         self.assertIn("Streaming packaged MIROS backend", workflow)
+        self.assertIn("MusicToMidi-Linux-GPU-App/_internal/models/beat_this/final0.ckpt", workflow)
+        self.assertLess(workflow.index("validate_beat_this_checkpoint(destination)"), workflow.index("python download_sota_models.py"))
         self.assertIn("tar -xz", workflow)
         self.assertIn("_internal/external/ai4m-miros", workflow)
         self.assertNotIn("canonical Google Drive source", workflow)
@@ -432,9 +434,14 @@ class PortableReleaseContractTests(unittest.TestCase):
         workflow = (REPO_ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
 
         self.assertIn("--self-test-no-load", workflow)
-        self.assertIn("Resolve-Path -LiteralPath '.\\dist\\MusicToMidi-App'", workflow)
-        self.assertIn("Resolve-Path -LiteralPath '.\\dist\\MusicToMidi-WebBackend'", workflow)
-        self.assertIn("Resolve-Path -LiteralPath '.\\dist\\MusicToMidi-WebFrontend'", workflow)
+        for role in ("${{ matrix.platform }}-${{ matrix.variant }}-App",
+                     "${{ matrix.platform }}-${{ matrix.variant }}-WebBackend",
+                     "${{ matrix.platform }}-WebFrontend"):
+            self.assertIn(f'Resolve-Path -LiteralPath ".\\dist\\MusicToMidi-{role}"', workflow)
+        self.assertLess(workflow.index("Move-Item -LiteralPath 'dist/MusicToMidi-WebBackend'"),
+                        workflow.index("$backendProcess = Start-Process"))
+        self.assertIn("$serviceProcess.Kill($true)", workflow)
+        self.assertIn("$listener.WaitForExit(10000)", workflow)
         self.assertIn("foreach ($runtimeRoot in $runtimeRoots)", workflow)
         self.assertNotIn(
             "Copy-Item -LiteralPath '.\\dist\\MusicToMidi-App' -Destination",

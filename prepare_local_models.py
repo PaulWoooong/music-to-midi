@@ -9,7 +9,7 @@ directory that mirrors the runtime cache layout, for example::
         bytedance_piano/
         yourmt3_all/
         transkun_v2_aug/
-        chordmini/
+        tsumugi-chords/
         musescore/              # optional MuseScore runtime cache
         fluidsynth/             # optional Windows FluidSynth cache
       music-to-midi/
@@ -50,7 +50,7 @@ MUSIC_AI_MODELS_REQUIRED = (
     "bytedance_piano",
     "yourmt3_all",
     "transkun_v2_aug",
-    "chordmini",
+    "tsumugi-chords",
 )
 MUSIC_TO_MIDI_REQUIRED = (
     "models/audio-separator",
@@ -371,7 +371,7 @@ def verify_local_models(
     """Strictly validate every copied asset without network fallback."""
 
     from src.model_profiles import ALL_PROFILE_IDS, inspect_model_profiles
-    from src.utils.chordmini_runtime import get_chordmini_runtime
+    from src.utils.tsumugi_runtime import tsumugi_cache_dir, validate_tsumugi
 
     if plan is None:
         plan = build_copy_plan(
@@ -389,13 +389,13 @@ def verify_local_models(
         "HF_HUB_CACHE": str(plan["hf_hub_cache"]),
     }
 
-    printer("离线校验全部模型配置与 ChordMini 资源...")
+    printer("离线校验全部模型配置与 Tsumugi-Chords 资源...")
     with _temporary_environment(environment):
         snapshot = inspect_model_profiles(refresh=True)
         try:
-            get_chordmini_runtime()
-        except (OSError, RuntimeError) as exc:
-            raise LocalModelError(f"ChordMini 离线校验失败：{exc}") from exc
+            validate_tsumugi(tsumugi_cache_dir())
+        except (OSError, RuntimeError, ValueError) as exc:
+            raise LocalModelError(f"Tsumugi-Chords 离线校验失败：{exc}") from exc
 
     if not snapshot.ready:
         unavailable = [

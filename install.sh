@@ -577,7 +577,7 @@ info "安装器不会联网下载模型；缺少任何必需模型都会立即�
 if ! "$PYTHON" "${REPO_DIR}/prepare_local_models.py" --source "$MODELS_SOURCE"; then
     error "本地模型复制或离线校验失败；安装器不会回退到联网下载。"
 fi
-success "YourMT3+、MIROS、分离/钢琴模型、MuScriptor Small/Medium/Large、ChordMini 与 SoundFont 已从本地复制并通过离线校验"
+success "YourMT3+、MIROS、分离/钢琴模型、MuScriptor Small/Medium/Large、Tsumugi-Chords 与 SoundFont 已从本地复制并通过离线校验"
 
 info "准备 MuseScore Studio 4 运行时（运行时组件，不属于模型权重）..."
 if ! "$PYTHON" "${REPO_DIR}/download_musescore_runtime.py"; then

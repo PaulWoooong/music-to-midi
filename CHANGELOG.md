@@ -2,14 +2,44 @@
 
 ## 未发布 / Unreleased
 
+### 节拍检测与速度图 / Beat detection and tempo maps
+
+- 修复带长停顿的演奏在渐快或渐慢时可能卡在 8% 并报“节拍检测失败”的问题。整句无法用单一速度拟合时，程序会分段检查连续实测拍点，停顿中补出的拍点不计入检测依据。
+- 近恒速录音仍使用全曲拍点校准代表 BPM，减少长曲的累计偏差。仅局部节奏可靠时，“跟随原曲速度变化”保留速度图，自动固定与手动固定仍各输出单一速度。
+- 新增三种速度方案的回归测试，覆盖停顿前后变速、近恒速校准、长短乐句乱拍、孤立拍点和局部速度越界。变速 MIDI 的最大相位误差仍限制在 1/16 拍以内。
+- Fixed a beat detection error that could stop conversion at 8% when a performance combined long pauses with gradual tempo changes. If a single tempo cannot fit a phrase, the tracker checks local timing within continuous runs of detected beats. Interpolated beats across pauses do not count as evidence.
+- Nearly steady recordings still use the full timeline to calibrate the representative BPM and limit cumulative drift. When only local timing is reliable, “Follow source tempo changes” preserves a tempo map. Automatic and manual fixed modes each write one tempo.
+- Added regression tests across all three tempo modes for tempo changes around pauses, near-constant tempo calibration, irregular short and long phrases, isolated detections and out-of-range local tempos. The maximum phase error for variable-tempo MIDI remains 1/16 of a beat.
+
+### Linux arm64 / NVIDIA GB10（DGX Spark）
+
 - 新增 Linux arm64（aarch64，含 NVIDIA GB10 / DGX Spark）原生源码安装支持：`install.sh` 按 `uname -m` 自动选择架构相关依赖，并使用官方 `onnxruntime-gpu==1.31.1`、源码构建的 `diffq==0.2.4` 与 MuseScore Studio 4.7.6 aarch64 AppImage；MuseScore 下载增加 GitHub Release 与许可证镜像回退。x86_64 与 Windows 流程保持不变，Docker 仍只发布 `linux/amd64`。
-- Linux 安装流程不再联网下载模型：`install.sh` 调用新增的 `prepare_local_models.py`，从 `MUSIC_TO_MIDI_MODELS_SOURCE`（默认 `~/models`）的缓存镜像目录合并复制全部必需权重，并用 `inspect_model_profiles` 与 ChordMini 身份校验做严格离线验证。缺少任一必需模型时立即停止，不回退到网络下载；MuScriptor gated 预检因此从 Linux 安装器移除。Windows 下载流程、Docker 与手动维护命令保持不变。
+- Linux 安装流程不再联网下载模型：`install.sh` 调用新增的 `prepare_local_models.py`，从 `MUSIC_TO_MIDI_MODELS_SOURCE`（默认 `~/models`）的缓存镜像目录合并复制全部必需权重，并用 `inspect_model_profiles` 与 Tsumugi-Chords 身份校验做严格离线验证。缺少任一必需模型时立即停止，不回退到网络下载；MuScriptor gated 预检因此从 Linux 安装器移除。Windows 下载流程、Docker 与手动维护命令保持不变。
 - 修复 aarch64 / NVIDIA GB10（sm_121）上的节拍检测崩溃：PyTorch 2.7 的 cu128 wheel 自带 NVRTC 12.8，无法为 sm_121 编译 jiterator 内核，Beat This 的 torchaudio 幅度谱（复数 `abs`）因此报 `nvrtc: error: invalid value for --gpu-architecture (-arch)`。Linux arm64 CUDA 便携包现在改用 CUDA 13 NVRTC（保持 `libnvrtc.so.12` ABI 名称），`MusicToMidi.spec` 在收集后自动应用，源码安装的 venv 同样处理；`--self-test-gui-runtime` 新增复数 `abs` 运行时编译探测，x86_64/Windows 流程不变。
 - 修复 Linux 冻结包中 `torch.compile` 的并行编译 worker 无法启动、导致进程退出或首次推理永久等待的问题：Inductor 通过 `sys.executable` 拉起 `compile_worker`，在 PyInstaller 包内会重新启动主程序。冻结的 Linux 构建现在设置 `TORCHINDUCTOR_COMPILE_THREADS=1`，改为进程内编译。
-- Fixed frozen Linux bundles hanging on exit or first inference because Inductor's parallel compile workers are launched through `sys.executable`, which reopens the desktop app inside a PyInstaller bundle. Frozen Linux builds now set `TORCHINDUCTOR_COMPILE_THREADS=1` and compile in-process.
-- Fixed the beat-tracking crash on aarch64 / NVIDIA GB10 (sm_121): PyTorch 2.7's cu128 wheel bundles NVRTC 12.8, which cannot compile jiterator kernels for sm_121, so Beat This failed in torchaudio's magnitude spectrogram (complex `abs`) with `nvrtc: error: invalid value for --gpu-architecture (-arch)`. Linux arm64 CUDA bundles now use the CUDA 13 NVRTC under the existing `libnvrtc.so.12` ABI name, applied automatically after collection by `MusicToMidi.spec`, and the source-install venv receives the same treatment; `--self-test-gui-runtime` now exercises a runtime-compiled complex `abs` kernel. x86_64/Windows flows are unchanged.
 - Added native Linux arm64 (aarch64, including NVIDIA GB10 / DGX Spark) source-install support. `install.sh` now selects architecture-specific dependencies from `uname -m`, uses official `onnxruntime-gpu==1.31.1`, source-built `diffq==0.2.4`, and the MuseScore Studio 4.7.6 aarch64 AppImage, with GitHub Release and license mirror fallbacks for MuseScore downloads. x86_64 and Windows flows are unchanged; Docker images remain `linux/amd64` only.
-- The Linux installer no longer downloads models. `install.sh` now calls the new `prepare_local_models.py`, which merges every required weight from the cache mirror at `MUSIC_TO_MIDI_MODELS_SOURCE` (default `~/models`) and performs a strict offline validation with `inspect_model_profiles` plus the ChordMini identity check. Missing assets stop installation immediately with no network fallback; the MuScriptor gated preflight is therefore removed from the Linux installer. Windows download flows, Docker, and manual maintenance commands are unchanged.
+- The Linux installer no longer downloads models. `install.sh` now calls the new `prepare_local_models.py`, which merges every required weight from the cache mirror at `MUSIC_TO_MIDI_MODELS_SOURCE` (default `~/models`) and performs a strict offline validation with `inspect_model_profiles` plus the Tsumugi-Chords identity check. Missing assets stop installation immediately with no network fallback; the MuScriptor gated preflight is therefore removed from the Linux installer. Windows download flows, Docker, and manual maintenance commands are unchanged.
+- Fixed the beat-tracking crash on aarch64 / NVIDIA GB10 (sm_121): PyTorch 2.7's cu128 wheel bundles NVRTC 12.8, which cannot compile jiterator kernels for sm_121, so Beat This failed in torchaudio's magnitude spectrogram (complex `abs`) with `nvrtc: error: invalid value for --gpu-architecture (-arch)`. Linux arm64 CUDA bundles now use the CUDA 13 NVRTC under the existing `libnvrtc.so.12` ABI name, applied automatically after collection by `MusicToMidi.spec`, and the source-install venv receives the same treatment; `--self-test-gui-runtime` now exercises a runtime-compiled complex `abs` kernel. x86_64/Windows flows are unchanged.
+- Fixed frozen Linux bundles hanging on exit or first inference because Inductor's parallel compile workers are launched through `sys.executable`, which reopens the desktop app inside a PyInstaller bundle. Frozen Linux builds now set `TORCHINDUCTOR_COMPILE_THREADS=1` and compile in-process.
+
+## v1.11.0 — 2026-12-03
+
+- Windows 在最终目录启动前后端验收，结束时关闭完整进程树并等待实际监听进程退出，再清理运行目录和压缩。
+- Windows smoke tests start services in their final package directories and wait for both service trees and listening processes to exit before cleanup and compression.
+- 发布流程从 v1.10.0 完整包的同一条下载流中提取 MIROS 和 Beat This final0，并校验固定文件身份。源码安装和 Space 在上游暂时不可达时可从固定镜像获取相同权重，仍须通过原 SHA-256 校验。
+- Release builds stream MIROS and Beat This final0 from the v1.10.0 bundle and verify the pinned files. Source installations and Space can retrieve the identical checkpoint from a pinned mirror after a transient upstream failure. The original SHA-256 is required.
+- Linux 构建将校验后的模型以硬链接暂存，释放托管运行器上闲置的 Android SDK 空间。
+- Linux builds hard-link verified model files during staging and reclaim the unused Android SDK on hosted runners.
+- Windows 发版构建将 Hugging Face 缓存移至工作盘，关闭一次性 pip 缓存，并用同卷硬链接暂存模型。
+- Windows release builds keep Hub downloads on the work volume, disable the pip download cache and use hard links for same-volume staging.
+- 桌面转写设置与结果工作台采用标签页布局，重拍主界面、六轨分离、逐轨波形、实时预览与 MIDI 编辑器五张演示图。
+- 整曲与逐轨任务支持实时音符预览，Web 进度窗口展示最近 16 秒。完整混音默认使用 MuScriptor Large。
+- 原音和弦识别改用 Tsumugi-Chords 与 SheetSage2-Refined，支持独立和弦 MIDI 标签页；模型准备、校验、许可清单、Docker 和便携打包同步更新。
+- Desktop setup and results now use separate tabs. Five new screenshots cover setup, separation, stem controls, live notes and the MIDI editor.
+- Full-song and per-track transcription support live notes. The web preview shows the latest 16 seconds. MuScriptor Large is the default for full mixes.
+- Source-audio chord recognition uses Tsumugi-Chords and SheetSage2-Refined with a dedicated chord MIDI tab. Model preparation, verification, notices and packaging include the new dependencies.
+
+[功能与下载 / Features and downloads](docs/releases/v1.11.0.md)
 
 ## v1.10.0 — 2026-10-24
 

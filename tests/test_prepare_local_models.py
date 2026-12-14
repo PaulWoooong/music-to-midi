@@ -130,9 +130,9 @@ def test_missing_required_asset_fails_before_any_copy():
         temp = Path(temp_dir)
         source = temp / "models"
         _make_mirror(source)
-        chordmini = source / "music_ai_models" / "chordmini"
-        (chordmini / "asset.bin").unlink()
-        chordmini.rmdir()
+        tsumugi = source / "music_ai_models" / "tsumugi-chords"
+        (tsumugi / "asset.bin").unlink()
+        tsumugi.rmdir()
         cache_home = temp / "home" / ".cache"
 
         with pytest.raises(local_models.LocalModelError) as excinfo:
@@ -145,7 +145,7 @@ def test_missing_required_asset_fails_before_any_copy():
             )
 
         message = str(excinfo.value)
-        assert "chordmini" in message
+        assert "tsumugi-chords" in message
         assert "不会改为联网下载" in message
         assert not cache_home.exists()
 
